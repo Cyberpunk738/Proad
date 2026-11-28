@@ -313,7 +313,8 @@ class Run:
                         measured = report["component_positions_mm"][repairs[-1]["ref"]]
                         if any(abs(a-b)>0.01 for a,b in zip(measured,repairs[-1]["to_mm"])):
                             raise Failed("The saved component position does not match the planned repair.")
-                        (room/"release"/"verification.json").write_text(json.dumps(report,indent=2))
+                    report["requirements"] = spec
+                    (room/"release"/"verification.json").write_text(json.dumps(report,indent=2))
                     with self.lock:
                         self.guard()
                         (room/"release").rename(self.directory/"release")
@@ -486,14 +487,17 @@ def serve(port, output, model, public_url=None):
             if self.path == "/proad-sample.zip":
                 return self.reply(200,(ROOT/"web"/"proad-sample.zip").read_bytes(),"application/zip","proad-sample.zip")
             pages = {"/":("index.html","text/html; charset=utf-8"),
+                     "/workspace":("workspace.html","text/html; charset=utf-8"),
+                     "/landing.js":("landing.js","text/javascript"),
                      "/style.css":("style.css","text/css"),"/app.js":("app.js","text/javascript"),
+                     "/sample-verification.json":("sample-verification.json","application/json"),
                      "/example-board.svg":("example-board.svg","image/svg+xml"),
                      "/example-before.svg":("example-before.svg","image/svg+xml"),
                      "/demo-poster.jpg":("demo-poster.jpg","image/jpeg")}
             if self.path in pages:
                 filename, mime = pages[self.path]
                 return self.reply(200,(ROOT/"web"/filename).read_bytes(),mime)
-            match = re.fullmatch(r"/api/runs/([0-9a-f]{32})(?:/(board|before|download|trace))?",self.path)
+            match = re.fullmatch(r"/api/runs/([0-9a-f]{32})(?:/(board|before|download|trace|report))?",self.path)
             if not match or match[1] not in runs:
                 return self.reply(404,{"error":"Run not found."})
             run, resource = runs[match[1]], match[2]
@@ -505,6 +509,8 @@ def serve(port, output, model, public_url=None):
             if run.status != "passed":
                 return self.reply(409,{"error":"The verified package is unavailable."})
             directory = run.directory/"release"
+            if resource == "report":
+                return self.reply(200,(directory/"verification.json").read_bytes(),"application/json")
             if resource == "board":
                 return self.reply(200,(directory/"board.svg").read_bytes(),"image/svg+xml")
             if resource == "before":
