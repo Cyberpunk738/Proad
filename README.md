@@ -176,9 +176,8 @@ This standalone build was created before the hackathon coding window. The offici
 Deploy this directory as a **Render Docker Web Service** using the included `Dockerfile` and its default command. The existing demo configuration targets the Free compute plan.
 
 1. Set the service root to this project directory.
-2. Set `PROAD_DEMO_PASSWORD` as a runtime environment variable with a password of at least 16 characters.
-3. Set the health check path to `/health`.
-4. Open the HTTPS URL supplied by Render and sign in with username `proad` and your configured password.
+2. Set the health check path to `/health`.
+3. Open the HTTPS URL supplied by Render. The public demo has no sign-in. Run and download links use unlisted IDs, so use sample briefs you are comfortable sharing.
 
 Render supplies the external URL and port. The demo allows one board generation at a time, at least 10 seconds between starts, and up to 40 runs per process. Save your board ZIP and audit trail before the instance sleeps or restarts. The demo uses the built-in repair logic and requires no model API key.
 
