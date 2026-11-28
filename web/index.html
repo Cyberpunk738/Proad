@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Proad | PCB Design Agent</title>
+<title>Proad — Codex for circuit boards</title>
 <meta name="description" content="Describe the circuit board you need and follow Proad from schematic through routing and verification.">
 <link rel="stylesheet" href="/style.css">
 <script defer src="/app.js"></script>
@@ -11,20 +11,53 @@
 <body>
 <header class="site-header">
   <a class="logo" href="#" aria-label="Proad home"><span class="mark" aria-hidden="true"></span>Proad</a>
-  <nav aria-label="Main navigation"><a href="#workflow">Workflow</a><a class="button quiet" href="#workspace">Open workspace <span aria-hidden="true">↗</span></a></nav>
+  <nav aria-label="Main navigation"><a href="#demo">Demo</a><a href="#workflow">Workflow</a><a class="button quiet" href="#workspace">Open workspace <span aria-hidden="true">↗</span></a></nav>
 </header>
 <main>
   <section class="hero wrap">
     <div class="hero-copy">
-      <h1>An AI agent that designs, routes, and verifies PCBs.</h1>
-      <p>Describe the board you need in plain English, and Proad turns it into a routed PCB design with a report showing which checks passed.</p>
-      <a class="button primary" href="#workspace">Start a design <span aria-hidden="true">↗</span></a>
+      <h1>Codex for<br>circuit boards.</h1>
+      <p class="hero-lead">An AI agent that designs, routes, and verifies PCBs.</p>
+      <p>Describe a two-layer temperature sensor board in plain English. Proad generates an editable KiCad project and shows which checks it passed.</p>
+      <div class="controls"><a class="button primary" href="#workspace">Try a live run</a><a class="button quiet" href="#demo">Watch the 95-second demo</a></div>
     </div>
     <div class="hero-visual" aria-label="Example routed temperature sensor board">
       <div class="board-card"><div class="card-heading"><span>Board layout</span><span>30 × 25 mm</span></div><img src="/example-board.svg" alt="Top and bottom copper traces on an example sensor PCB"></div>
       <div class="verification-card"><span class="check-icon" aria-hidden="true">✓</span><div><strong>Layout verified</strong><small>Example run · 0 violations</small></div></div>
       <div class="layer-tag"><span aria-hidden="true"></span> Two copper layers</div>
     </div>
+  </section>
+  <section class="wrap landing-section" id="demo">
+    <div class="section-heading"><h2>Watch Proad recover from a real PCB error.</h2><p>One browser run, from the design brief to a verified board package.</p></div>
+    <div class="demo-grid">
+      <video controls playsinline preload="none" poster="/demo-poster.jpg" aria-label="Captioned Proad browser demo">
+        <source src="/proad-demo.mp4" type="video/mp4"><a href="/proad-demo.mp4">Open the demo video</a>
+      </video>
+      <div class="demo-evidence">
+        <h3>The board brief</h3>
+        <blockquote>Design a two-layer, 3.3 V I²C temperature sensor board no larger than 30 × 25 mm. Put a four-pin connector on the right edge and add two mounting holes.</blockquote>
+        <h3>What happened</h3>
+        <ol><li>KiCad reported an overlap between resistor <strong>R1</strong> and mounting hole <strong>H1</strong>.</li>
+        <li>Proad moved R1 by <strong>1.52 mm</strong>, kept H1 in place, and rerouted the board.</li>
+        <li>The corrected board passed with <strong>zero electrical and layout violations</strong>.</li></ol>
+      </div>
+    </div>
+    <div class="landing-boards">
+      <figure><figcaption>Before repair <span>Overlap detected</span></figcaption><div class="landing-board-image"><img src="/example-before.svg" alt="First board layout with an overlap near H1" loading="lazy"><span class="repair-marker" aria-hidden="true">R1 / H1</span></div></figure>
+      <figure><figcaption>After repair <span>Checks passed</span></figcaption><div class="landing-board-image"><img src="/example-board.svg" alt="Verified board after R1 was moved away from H1" loading="lazy"><span class="repair-marker repair-marker-after" aria-hidden="true">R1 / H1</span></div></figure>
+    </div>
+  </section>
+  <section class="wrap landing-section workflow" id="workflow">
+    <h2>From brief to board</h2>
+    <div class="steps">
+      <article><span>Design</span><h3>Schematic and placement</h3><p>Specify the dimensions, connector side, and mounting holes. Proad creates the schematic and places the components.</p></article>
+      <article><span>Route</span><h3>Routed PCB</h3><p>Proad connects the pads with copper traces across two layers.</p></article>
+      <article><span>Verify</span><h3>Reports and board ZIP</h3><p>KiCad checks the electrical connections and layout. Proad attempts a repair when possible and exports the board after the checks pass.</p></article>
+    </div>
+  </section>
+  <section class="wrap landing-section outputs" id="outputs">
+    <div><h2>Open the actual files.</h2><p>Inspect the editable schematic and PCB, bill of materials, Gerbers, drill files, and audit trail from a completed run.</p></div>
+    <div class="controls"><a class="button primary" href="/proad-sample.zip" download>Download sample board ZIP</a><a class="button quiet" href="https://github.com/Cyberpunk738/Proad">View source</a></div>
   </section>
   <section class="workspace-band" id="workspace">
     <div class="wrap">
@@ -54,13 +87,12 @@
       </div>
     </div>
   </section>
-  <section class="wrap workflow" id="workflow">
-    <h2>From brief to board</h2>
-    <div class="steps">
-      <article><span>Design</span><h3>Set the requirements</h3><p>Give Proad the board dimensions, connector position, and mounting hole pattern.</p></article>
-      <article><span>Route</span><h3>See the board take shape</h3><p>Proad creates the schematic, places the parts, and routes the copper connections.</p></article>
-      <article><span>Verify</span><h3>Check the evidence</h3><p>Inspect electrical and layout checks and download the editable files after they pass.</p></article>
-    </div>
+  <section class="wrap landing-section questions" id="faq">
+    <h2>Frequently asked questions</h2>
+    <details><summary>What can Proad design today?</summary><p>The demo covers two-layer, 3.3 V I²C temperature sensor boards. You can change the outline within the supported range, choose the connector edge, and select the mounting hole diagonal.</p></details>
+    <details><summary>Do I need to install KiCad?</summary><p>You can run the hosted demo directly in your browser without signing in. Install KiCad if you want to open and edit the downloaded project yourself.</p></details>
+    <details><summary>What happens if verification fails?</summary><p>Proad records the violation and tries a limited repair. If the checks still fail, it stops, leaves the audit trail available, and withholds the fabrication files.</p></details>
+    <details><summary>Has the board been physically tested?</summary><p>The sample passed electrical and layout checks in KiCad. Fabrication and bench testing are separate steps.</p></details>
   </section>
 </main>
 <footer class="wrap"><a class="logo" href="#"><span class="mark" aria-hidden="true"></span>Proad</a><a href="#workspace">Back to workspace ↑</a></footer>
