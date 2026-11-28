@@ -221,6 +221,7 @@ class Run:
         self.events, self.status, self.stage = [], "queued", "Design"
         self.cancelled, self.lock = threading.Event(), threading.RLock()
         self.started, self.finished = None, None
+        self.drawing_attempt = 0
         self.report = None
         self.audit = self.directory/"audit.jsonl"
 
@@ -245,7 +246,12 @@ class Run:
     def snapshot(self):
         with self.lock:
             elapsed = (self.finished or time.monotonic()) - self.started if self.started else 0
-            return {"id":self.id,"status":self.status,"stage":self.stage,
+            drawing = []
+            source = self.directory/f"attempt-{self.drawing_attempt}"/"drawing.jsonl"
+            if source.is_file():
+                with source.open(encoding="utf-8") as stream:
+                    drawing = [json.loads(line) for line in stream if line.endswith("\n")]
+            return {"drawing":drawing,"drawing_attempt":self.drawing_attempt,"id":self.id,"status":self.status,"stage":self.stage,
                     "elapsed":round(elapsed,1),"events":self.events.copy(),"report":self.report}
 
     def guard(self):
@@ -297,6 +303,8 @@ class Run:
                 self.stage = "Design"
                 room = self.directory/f"attempt-{attempt}"
                 room.mkdir()
+                with self.lock:
+                    self.drawing_attempt = attempt
                 (room/"brief.json").write_text(json.dumps(spec))
                 (room/"placement-overrides.json").write_text(json.dumps(moves))
                 self.event("Generating schematic and component placement",attempt=attempt,profile=profile)
