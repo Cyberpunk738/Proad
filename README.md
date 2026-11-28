@@ -1,74 +1,187 @@
-# Proad
+﻿# Proad
 
-**An AI agent that designs, routes, and verifies PCBs.**
+**Turn a short description into a circuit board design you can view, edit, and check.**
 
-Describe the board you need in plain English. Proad turns a supported brief into a routed PCB design with the actual verification reports.
+Proad is a prototype design assistant for small temperature sensor boards. Describe the board's size, connector position, and mounting holes in plain English. Proad draws the circuit, places the electronic parts, connects them, and uses KiCad to check the result.
 
-## Run locally
+A **printed circuit board (PCB)** holds electronic components and connects them with copper paths. Proad creates the digital design and manufacturing files; it does not manufacture the physical board.
 
-Use Linux or WSL with Python 3.10+ and KiCad 9. Tested on Debian 13 with KiCad 9.0.2. On that distribution:
+![A Proad temperature sensor board showing component labels, two mounting holes, and copper connections.](example-output/board.svg)
+
+*An actual Proad output: a 30 × 25 mm temperature sensor board with a connector on the right edge. The colored lines show copper connections on the board's two layers.*
+
+[Explore the sample files](example-output/) · [Run it locally](#run-it-locally) · [See the supported designs](#what-can-it-design)
+
+## From an idea to a board
+
+Start with a brief like this:
+
+> Design a two-layer, 3.3 V I²C temperature sensor board no larger than 30 × 25 mm. Put a four-pin connector on the right edge and add two mounting holes.
+
+| Step | What Proad does | What that means |
+| --- | --- | --- |
+| **Design** | Creates a schematic and places the parts. | Draws which parts connect to each other, then arranges them on the board. |
+| **Route** | Routes the copper connections. | Finds paths for the electrical connections between the parts. |
+| **Verify** | Runs KiCad checks and checks the requested geometry and circuit connections. | Looks for electrical and layout problems and confirms the board matches the supported brief. |
+| **Export** | Publishes the design package after the checks pass. | Gives you editable files, a parts list, a preview, and manufacturing files. |
+
+In the browser workspace, you can follow progress, inspect the preview and check results, stop a run, and download a successful design.
+
+## See a real repair
+
+In the included example, KiCad found that a resistor's reserved placement area overlapped a mounting hole's reserved area. Proad used that report to move the resistor, reconnect the board, and check it again.
+
+| Before repair | After repair |
+| --- | --- |
+| ![Initial layout, rejected because resistor R1's placement area overlapped mounting hole H1's placement area.](example-output/before.svg) | ![Repaired layout after Proad moved resistor R1 away from mounting hole H1 and rerouted the connections.](example-output/board.svg) |
+| First attempt: overlap detected near R1 and H1. | Second attempt: repaired layout passed the checks. |
+
+The [sample verification report](example-output/verification.json) records **zero electrical violations and zero layout violations**, with the outline, two copper layers, connector position, mounting holes, and circuit connections all passing. The [audit trail](example-output/audit.jsonl) records the tool calls and repair.
+
+**Passing these software checks does not establish that the hardware works.** The board has not been fabricated or electrically tested.
+
+## What can it design?
+
+Proad currently supports one family of boards, built around the **DS1621 temperature sensor**. It is useful for exploring this workflow and generating variations of that supported circuit.
+
+| Feature | Supported options |
+| --- | --- |
+| Purpose | Measure temperature using a DS1621 sensor |
+| Power | 3.3 V |
+| Connection | Four-pin I²C header; I²C is how the sensor communicates with another device |
+| Connector position | Left or right edge |
+| Board size | 28–30 mm wide and 23–25 mm tall |
+| Copper layers | Two |
+| Mounting holes | Two 2.7 mm holes, on either diagonal |
+
+Use the example brief as a starting point and change the supported dimensions, connector edge, or mounting-hole diagonal. The brief parser accepts a limited set of wording and rejects unsupported instructions. Other circuits require additional validated part catalogs and circuit-generation logic.
+
+For the sensor's pin descriptions and operating limits, see the [DS1621 datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/DS1621.pdf).
+
+## What do you get?
+
+You can inspect the [included sample output](example-output/) without installing anything.
+
+| Output | What it is for | Sample |
+| --- | --- | --- |
+| Board preview | See the layout in a browser. | [board.svg](example-output/board.svg) |
+| Editable KiCad files | Open and change the circuit diagram and board layout in KiCad. | [Project](example-output/proad.kicad_pro), [schematic](example-output/proad.kicad_sch), [board](example-output/proad.kicad_pcb) |
+| Bill of materials (BOM) | See the list of electronic parts. | [bom.csv](example-output/bom.csv) |
+| Gerbers and drill file | Describe the board layers and holes for a board manufacturer. | [fabrication/](example-output/fabrication/) |
+| Verification reports | Inspect the checks and measured board dimensions. | [Summary](example-output/verification.json), [electrical checks](example-output/erc.json), [layout checks](example-output/drc.json) |
+| Audit trail | Follow what happened during the run, including rejected attempts. | [audit.jsonl](example-output/audit.jsonl) |
+
+Failed or stopped runs retain their logs without publishing a fabrication package.
+
+## Run it locally
+
+The setup below is for someone comfortable installing software and running terminal commands. Once it is running, you use Proad through a browser.
+
+### 1. Install the requirements
+
+Use **Linux or Windows Subsystem for Linux (WSL)** with **Python 3.10+** and **KiCad 9**, including its Python PCB bindings and libraries. The project was tested on Debian 13 with KiCad 9.0.2.
+
+On Debian 13:
 
 ```sh
 sudo apt install python3 kicad kicad-symbols kicad-footprints kicad-templates
+```
+
+Confirm that both KiCad interfaces are available:
+
+```sh
 /usr/bin/python3 -c 'import pcbnew; print(pcbnew.GetBuildVersion())'
 kicad-cli version
 ```
 
-Extract the archive, open the proad directory, and choose a workspace or CLI run:
+### 2. Start Proad
+
+Download or clone this project, open a terminal in its directory, and run:
 
 ```sh
 python3 proad.py serve
-# Open http://127.0.0.1:8080 in a browser.
+```
 
+### 3. Open the workspace
+
+Open **[http://127.0.0.1:8080](http://127.0.0.1:8080)** in your browser.
+
+1. Select **Load example** to fill in a supported brief.
+2. Select **Run design** and follow the Design, Route, and Verify stages.
+3. Inspect the board preview and check results. When a targeted repair succeeds, the workspace shows the before and after layouts.
+4. Select **Download board package** to save the ZIP. You can also download the audit trail.
+
+The default mode needs no model credentials or internet connection once KiCad is installed.
+
+## For developers
+
+### Run from the command line
+
+Use a new output directory for each run:
+
+```sh
 python3 proad.py run --example right --output runs/right
 python3 proad.py run --example left --output runs/left
 ```
 
-Use a new output directory for each CLI run. To submit your own brief, replace the example option with `--brief "…"`. The sample output is in `example-output/`. To run the tests:
+To submit your own supported brief:
 
 ```sh
-python3 -m unittest discover -s tests -v
+python3 proad.py run --brief "Design a two-layer, 3.3 V I2C temperature sensor board no larger than 29 x 24 mm. Put a four-pin connector on the left edge and add two mounting holes on the opposite diagonal." --output runs/custom
 ```
 
-The CLI uses `/usr/bin/python3` for KiCad's PCB bindings by default. Set `PROAD_CAD_PYTHON`, `PROAD_KICAD_CLI`, or `PROAD_KICAD_LIBRARY` when using a different compatible installation.
+Proad uses `/usr/bin/python3` for KiCad's PCB bindings by default. For a different compatible installation, set:
+
+| Environment variable | Purpose |
+| --- | --- |
+| `PROAD_CAD_PYTHON` | Python interpreter with KiCad's `pcbnew` bindings |
+| `PROAD_KICAD_CLI` | Path to the `kicad-cli` executable |
+| `PROAD_KICAD_LIBRARY` | KiCad library root; defaults to `/usr/share/kicad` |
 
 ### Optional local model
 
-Set up [Ollama](https://ollama.com/) on the same machine and install a model of your choice. Keep its default listener on loopback, then run:
+Install [Ollama](https://ollama.com/) and a model on the same machine. Keep its default listener on loopback, then run:
 
 ```sh
 python3 proad.py --model YOUR_LOCAL_MODEL serve
 ```
 
-When KiCad reports a supported footprint conflict, the model can choose from bounded resistor moves derived from the reported positions. Proad validates the choice and uses its built-in repair rule if the model is unavailable. Brief validation, routing, and acceptance checks are deterministic. The default mode runs without model credentials or an internet connection once KiCad is installed.
+The model has a narrow role: when KiCad reports a supported footprint conflict, it can choose from bounded resistor moves derived from the reported positions. Proad validates that choice and falls back to its built-in repair rule if the model is unavailable. Brief validation, routing, and acceptance checks are deterministic.
 
-## Supported designs
+### How the design loop works
 
-The prototype supports a family of DS1621 temperature sensor boards: 3.3 V, two copper layers, a four-pin I²C header on either the left or right edge, and two 2.7 mm mounting holes on either diagonal. Supported outline widths are 28–30 mm and heights are 23–25 mm. The stock example brief shows the supported wording. More general PCB circuits need their own validated part catalogs and circuit generation.
+Proad generates the schematic and placements from its circuit description, then uses a two-layer grid search to route copper paths. KiCad performs electrical, layout, and schematic-to-board checks. Proad also measures the board geometry and compares exported schematic connectivity with the expected sensor circuit.
 
-Proad generates the schematic and placements from its circuit description, runs a two-layer grid search for the copper paths, and asks KiCad for electrical, layout, and schematic-to-board checks. It separately checks the measured board geometry and compares exported schematic connectivity with the expected sensor circuit. Proad runs at most four attempts, including one targeted repair. For supported layout findings it moves the affected resistor away from the reported obstruction without moving the connector or mounting holes. Other routing failures can use alternate placement profiles. The workspace compares the rejected layout with the verified layout when a targeted repair succeeds. Verified results include the editable KiCad project, bill of materials, Gerbers, drill file, and a board preview. The audit trace records which attempt passed and which checks failed earlier. Stop cancels the active process group. Failed and stopped runs retain their logs without publishing a fabrication package.
+Each run allows up to four attempts, including one targeted repair. For supported layout findings, Proad moves the affected resistor away from the reported obstruction while keeping the connector and mounting holes in place. Other routing failures can trigger alternate placement profiles. Stop cancels the active process group.
 
-The reports cover design checks. The board has not been fabricated or electrically tested. See the [manufacturer's DS1621 datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/DS1621.pdf) for pin descriptions and operating limits.
+### Tests and validation status
 
-## Test status
+Run the automated tests in the configured Linux or WSL environment:
 
-- Real KiCad runs covered two complete example briefs and 16 combinations of minimum and maximum dimensions, connector side, and mounting pattern.
-- The supplied right-edge example rejected an overlapping component courtyard, moved R1 away from H1 using the actual KiCad report, rerouted, then passed with zero electrical violations, zero layout violations, zero unconnected items, and zero schematic parity issues.
-- Automated tests cover successful exports, altered briefs, invalid inputs, incomplete reports, timeout, cancellation and the local HTTP workflow. JavaScript passed syntax checking. The optional model selection was exercised with a test double. A live model and visual browser execution still need verification.
-- This is a standalone build created before the hackathon coding window. The official Trap Pack was unavailable. Fresh OS dependency installation time was not measured.
+```sh
+python3 -m unittest discover -s tests -v
+```
 
-Proad source is MIT licensed. KiCad libraries are host dependencies, and the sample contains the symbols and footprints embedded by the tools. See [KiCad library licensing](https://www.kicad.org/libraries/license/).
+The project's recorded validation includes:
 
-## Browser demo on Render
+- Real KiCad runs for two complete example briefs and 16 combinations of minimum and maximum dimensions, connector side, and mounting pattern.
+- A right-edge example that repaired an overlapping component placement area and then passed with zero electrical violations, layout violations, unconnected items, or schematic parity issues.
+- Automated coverage for exports, altered briefs, invalid inputs, incomplete reports, timeouts, cancellation, and the local HTTP workflow.
+- JavaScript syntax checks and optional model selection exercised with a test double. A live model and visual browser execution still need verification.
 
-Deploy this directory as a Render Docker Web Service on the Free compute plan.
-Set the service root to this directory and use the included Dockerfile and its
-default command. Render supplies the external URL and port. Configure
-`PROAD_DEMO_PASSWORD` as a runtime environment variable with a password of at
-least 16 characters. Open the generated HTTPS URL and sign in with username
-`proad` and that password. The health check path is `/health`.
+This standalone build was created before the hackathon coding window. The official Trap Pack was unavailable, and fresh OS dependency installation time was not measured.
 
-The demo allows one board generation at a time, a minimum 10-second interval
-between starts, and up to 40 runs per process. Download your board ZIP and
-trace before the free instance sleeps or restarts. The demo uses the built-in
-repair logic and does not require a model API key.
+### Host a browser demo on Render
+
+Deploy this directory as a **Render Docker Web Service** using the included `Dockerfile` and its default command. The existing demo configuration targets the Free compute plan.
+
+1. Set the service root to this project directory.
+2. Set `PROAD_DEMO_PASSWORD` as a runtime environment variable with a password of at least 16 characters.
+3. Set the health check path to `/health`.
+4. Open the HTTPS URL supplied by Render and sign in with username `proad` and your configured password.
+
+Render supplies the external URL and port. The demo allows one board generation at a time, at least 10 seconds between starts, and up to 40 runs per process. Save your board ZIP and audit trail before the instance sleeps or restarts. The demo uses the built-in repair logic and requires no model API key.
+
+## License
+
+Proad source is [MIT licensed](LICENSE). KiCad libraries are host dependencies, and the sample contains symbols and footprints embedded by the tools. See [KiCad library licensing](https://www.kicad.org/libraries/license/).
