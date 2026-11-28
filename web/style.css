@@ -226,3 +226,10 @@ footer{border-top:1px solid var(--line);display:flex;align-items:center;justify-
   .studio .studio-sidebar nav a { display: inline-flex; }
   .studio .trace { max-height: 120px; }
 }
+#drawing { display: block; width: 100%; height: clamp(200px, 32vh, 360px); }
+#drawing .outline { fill: #fafbf6; stroke: var(--ink); stroke-width: .15; }
+#drawing .pad { fill: #d5c9a0; stroke: #4c503e; stroke-width: .09; }
+#drawing text { font: .85px monospace; fill: var(--ink); }
+#drawing polyline { fill: none; stroke-width: .3; stroke-linejoin: round; stroke-linecap: round; }
+#drawing .front { stroke: #ae4c43; }
+#drawing .back { stroke: #5559a3; }
