@@ -63,7 +63,8 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_workspace_endpoints_and_export(self):
         self.assertEqual(json.loads(self.request("/health")),{"status":"ok"})
-        self.assertIn(b"Design workspace",self.request("/"))
+        self.assertIn(b'href="/workspace"',self.request("/"))
+        self.assertIn(b"Design workspace",self.request("/workspace"))
         self.assertTrue(self.request("/app.js"))
         self.assertIn(b"<svg",self.request("/example-board.svg"))
         path = self.start()
