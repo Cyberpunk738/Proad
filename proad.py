@@ -444,7 +444,7 @@ def serve(port, output, model, public_url=None):
     class Handler(BaseHTTPRequestHandler):
         timeout = 10
 
-        def reply(self, code, data, mime="application/json", filename=None):
+        def reply(self, code, data, mime="application/json", filename=None, headers=None):
             if isinstance(data,dict):
                 data = json.dumps(data).encode()
             self.send_response(code)
@@ -455,15 +455,41 @@ def serve(port, output, model, public_url=None):
             self.send_header("Content-Security-Policy","default-src 'self'; object-src 'none'; frame-ancestors 'none'")
             if filename:
                 self.send_header("Content-Disposition",f'attachment; filename="{filename}"')
+            for key, value in (headers or {}).items():
+                self.send_header(key, value)
             self.end_headers()
             self.wfile.write(data)
+
+        def demo_video(self):
+            data = (ROOT/"web"/"proad-demo.mp4").read_bytes()
+            size = len(data)
+            headers = {"Accept-Ranges":"bytes"}
+            requested = self.headers.get("Range")
+            if not requested:
+                return self.reply(200,data,"video/mp4",headers=headers)
+            match = re.fullmatch(r"bytes=([0-9]{0,12})-([0-9]{0,12})",requested)
+            if match and any(match.groups()):
+                first, last = match.groups()
+                start = int(first) if first else max(0,size-int(last))
+                end = min(size-1,int(last)) if first and last else size-1
+                if 0 <= start <= end < size:
+                    headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+                    return self.reply(206,data[start:end+1],"video/mp4",headers=headers)
+            headers["Content-Range"] = f"bytes */{size}"
+            return self.reply(416,b"","video/mp4",headers=headers)
 
         def do_GET(self):
             if self.path == "/health":
                 return self.reply(200,{"status":"ok"})
+            if self.path == "/proad-demo.mp4":
+                return self.demo_video()
+            if self.path == "/proad-sample.zip":
+                return self.reply(200,(ROOT/"web"/"proad-sample.zip").read_bytes(),"application/zip","proad-sample.zip")
             pages = {"/":("index.html","text/html; charset=utf-8"),
                      "/style.css":("style.css","text/css"),"/app.js":("app.js","text/javascript"),
-                     "/example-board.svg":("example-board.svg","image/svg+xml")}
+                     "/example-board.svg":("example-board.svg","image/svg+xml"),
+                     "/example-before.svg":("example-before.svg","image/svg+xml"),
+                     "/demo-poster.jpg":("demo-poster.jpg","image/jpeg")}
             if self.path in pages:
                 filename, mime = pages[self.path]
                 return self.reply(200,(ROOT/"web"/filename).read_bytes(),mime)
