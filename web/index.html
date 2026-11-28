@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proad | PCB Design Agent</title>
+<meta name="description" content="Describe the circuit board you need and follow Proad from schematic through routing and verification.">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <a class="logo" href="#" aria-label="Proad home"><span class="mark" aria-hidden="true"></span>Proad</a>
+  <nav aria-label="Main navigation"><a href="#workflow">Workflow</a><a class="button quiet" href="#workspace">Open workspace <span aria-hidden="true">↗</span></a></nav>
+</header>
+<main>
+  <section class="hero wrap">
+    <div class="hero-copy">
+      <h1>An AI agent that designs, routes, and verifies PCBs.</h1>
+      <p>Describe the board you need in plain English, and Proad turns it into a routed PCB design with a report showing which checks passed.</p>
+      <a class="button primary" href="#workspace">Start a design <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="hero-visual" aria-label="Example routed temperature sensor board">
+      <div class="board-card"><div class="card-heading"><span>Board layout</span><span>30 × 25 mm</span></div><img src="/example-board.svg" alt="Top and bottom copper traces on an example sensor PCB"></div>
+      <div class="verification-card"><span class="check-icon" aria-hidden="true">✓</span><div><strong>Layout verified</strong><small>Example run · 0 violations</small></div></div>
+      <div class="layer-tag"><span aria-hidden="true"></span> Two copper layers</div>
+    </div>
+  </section>
+  <section class="workspace-band" id="workspace">
+    <div class="wrap">
+      <div class="section-heading"><h2>Design workspace</h2><p>Follow the board from brief to verified files.</p></div>
+      <div class="workspace">
+        <form class="brief-pane" id="brief-form">
+          <div class="pane-heading"><label for="brief">Board brief</label><button type="button" class="text-link" id="example">Load example</button></div>
+          <textarea id="brief" required maxlength="1500" rows="7" placeholder="Describe your PCB and layout requirements"></textarea>
+          <p class="hint">Supports two-layer, 3.3 V I²C temperature sensor boards with two mounting holes and a connector on either side.</p>
+          <div class="controls"><button class="button primary" id="start" type="submit">Run design <span aria-hidden="true">↗</span></button><button class="button quiet" id="stop" type="button" hidden>Stop run</button></div>
+          <p id="error" class="error" role="alert" hidden></p>
+        </form>
+        <div class="result-pane">
+          <ol class="stages" aria-label="Design stages"><li>Design</li><li>Route</li><li>Verify</li></ol>
+          <div class="output">
+            <div class="output-heading"><strong id="status" role="status">Ready to design</strong><span id="elapsed"></span></div>
+            <div id="preview" class="preview" hidden>
+              <figure id="before-panel" hidden><figcaption>Before repair</figcaption><img id="before-board" alt="Routed layout rejected by KiCad"></figure>
+              <figure><figcaption>Verified layout</figcaption><img id="board" alt="Copper traces on the verified PCB"></figure>
+            </div>
+            <div id="summary" class="summary" hidden></div>
+            <p id="repair-summary" class="summary" hidden></p>
+            <ul id="trace" class="trace" aria-label="Run activity"><li>Tool activity will appear here after you start a run.</li></ul>
+            <div class="controls links"><a class="button primary" id="download" hidden>Download board package <span aria-hidden="true">↓</span></a><a class="text-link" id="audit" hidden>Download audit trail</a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="wrap workflow" id="workflow">
+    <h2>From brief to board</h2>
+    <div class="steps">
+      <article><span>Design</span><h3>Set the requirements</h3><p>Give Proad the board dimensions, connector position, and mounting hole pattern.</p></article>
+      <article><span>Route</span><h3>See the board take shape</h3><p>Proad creates the schematic, places the parts, and routes the copper connections.</p></article>
+      <article><span>Verify</span><h3>Check the evidence</h3><p>Inspect electrical and layout checks and download the editable files after they pass.</p></article>
+    </div>
+  </section>
+</main>
+<footer class="wrap"><a class="logo" href="#"><span class="mark" aria-hidden="true"></span>Proad</a><a href="#workspace">Back to workspace ↑</a></footer>
+</body>
+</html>
