@@ -131,7 +131,7 @@ def placement(spec, attempt):
                     ((anchor_x, h / 2 - 3.81), connector, *profiles[attempt], *holes)))
 
 
-def make_board(spec, root, identifiers, attempt, moves):
+def make_board(spec, root, identifiers, attempt, moves, progress):
     board = pcb.BOARD()
     board.SetCopperLayerCount(2)
     nets = {}
@@ -144,6 +144,17 @@ def make_board(spec, root, identifiers, attempt, moves):
         if ref not in {"R1","R2"} or not (2 <= x <= spec["width"]-9.62 and 2 <= y <= spec["height"]-2):
             raise ValueError("Placement repair violates the allowed resistor movement area")
         sites[ref] = (x,y)
+    w, h = spec["width"], spec["height"]
+    corners = ((0,0), (w,0), (w,h), (0,h))
+    for a, b in zip(corners, corners[1:] + corners[:1]):
+        edge = pcb.PCB_SHAPE()
+        edge.SetShape(pcb.SHAPE_T_SEGMENT)
+        edge.SetStart(vector(*a))
+        edge.SetEnd(vector(*b))
+        edge.SetWidth(pcb.FromMM(0.05))
+        edge.SetLayer(pcb.Edge_Cuts)
+        board.Add(edge)
+    progress("outline", width=w, height=h)
     for part in PARTS:
         if not part.footprint:
             continue
@@ -165,16 +176,8 @@ def make_board(spec, root, identifiers, attempt, moves):
         for pad in footprint.Pads():
             if pad.GetNumber():
                 pad.SetNet(nets[part.nets[int(pad.GetNumber())-1] or NC])
-    w, h = spec["width"], spec["height"]
-    corners = ((0,0), (w,0), (w,h), (0,h))
-    for a, b in zip(corners, corners[1:] + corners[:1]):
-        edge = pcb.PCB_SHAPE()
-        edge.SetShape(pcb.SHAPE_T_SEGMENT)
-        edge.SetStart(vector(*a))
-        edge.SetEnd(vector(*b))
-        edge.SetWidth(pcb.FromMM(0.05))
-        edge.SetLayer(pcb.Edge_Cuts)
-        board.Add(edge)
+        progress("part", ref=part.ref, at=mm(footprint.GetPosition()),
+                 pads=[{"at":mm(pad.GetPosition()), "size":mm(pad.GetSize())} for pad in footprint.Pads()])
     return board
 
 
@@ -228,7 +231,7 @@ def simplify(points):
     return corners + points[-1:]
 
 
-def route(board, spec, attempt):
+def route(board, spec, attempt, progress):
     pads = []
     for fp in board.GetFootprints():
         for pad in fp.Pads():
@@ -277,6 +280,7 @@ def route(board, spec, attempt):
                 track.SetWidth(pcb.FromMM(WIDTH))
                 track.SetNet(board.FindNet(net))
                 board.Add(track)
+            progress("trace", net=name, front=layer == pcb.F_Cu, points=coordinates)
             copper.append((net,layer,path))
             terminals.remove(b)
             joined.append(b)
@@ -316,14 +320,18 @@ def main():
     directory = args.directory
     spec = json.loads((directory/"brief.json").read_text())
     board_file = directory/"proad.kicad_pcb"
+    def progress(kind, **values):
+        with (directory/"drawing.jsonl").open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps({"kind":kind, **values}) + "\n")
+
     if args.stage == "design":
         root, ids = write_schematic(directory/"proad.kicad_sch")
         overrides = directory/"placement-overrides.json"
         moves = json.loads(overrides.read_text()) if overrides.exists() else {}
-        pcb.SaveBoard(str(board_file),make_board(spec,root,ids,args.attempt,moves))
+        pcb.SaveBoard(str(board_file),make_board(spec,root,ids,args.attempt,moves,progress))
     elif args.stage == "route":
         board = pcb.LoadBoard(str(board_file))
-        count = route(board,spec,args.attempt)
+        count = route(board,spec,args.attempt,progress)
         pcb.SaveBoard(str(board_file),board)
         print(f"Saved {count} copper segments")
     else:
