@@ -31,7 +31,10 @@
           <ol class="stages" aria-label="Design stages"><li>Design</li><li>Route</li><li>Verify</li></ol>
           <div class="output">
             <div class="output-heading"><strong id="status" role="status">Ready to design</strong><span id="elapsed"></span></div>
-            <figure id="reference-board" class="board-stage"><figcaption>Reference layout <span>DS1621 · 30 × 25 mm</span></figcaption><img src="/example-board.svg" alt="Recorded temperature sensor layout with its connector on the right edge"></figure>
+            <figure id="drawing-stage" class="board-stage">
+              <figcaption id="drawing-caption">Start a design to see the board take shape.</figcaption>
+              <svg id="drawing" role="img" aria-label="Board construction preview" viewBox="0 0 32 27"></svg>
+            </figure>
             <div id="preview" class="preview" hidden>
               <figure id="before-panel" hidden><figcaption>Before repair</figcaption><img id="before-board" alt="Routed layout rejected by KiCad"></figure>
               <figure><figcaption>Verified layout</figcaption><img id="board" alt="Copper traces on the verified PCB"></figure>
