@@ -6,9 +6,7 @@ Proad is a prototype design assistant for small temperature sensor boards. Descr
 
 A **printed circuit board (PCB)** holds electronic components and connects them with copper paths. Proad creates the digital design and manufacturing files; it does not manufacture the physical board.
 
-![A Proad temperature sensor board showing component labels, two mounting holes, and copper connections.](example-output/board.svg)
-
-*An actual Proad output: a 30 × 25 mm temperature sensor board with a connector on the right edge. The colored lines show copper connections on the board's two layers.*
+[![Proad homepage showing the Codex for circuit boards headline and the recorded repair preview.](docs/homepage.png)](https://proad-demo.onrender.com/)
 
 [Explore the sample files](example-output/) · [Run it locally](#run-it-locally) · [See the supported designs](#what-can-it-design)
 
