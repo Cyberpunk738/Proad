@@ -1,4 +1,4 @@
-﻿# Proad
+# Proad
 
 **Turn a short description into a circuit board design you can view, edit, and check.**
 
@@ -11,6 +11,17 @@ A **printed circuit board (PCB)** holds electronic components and connects them 
 *An actual Proad output: a 30 × 25 mm temperature sensor board with a connector on the right edge. The colored lines show copper connections on the board's two layers.*
 
 [Explore the sample files](example-output/) · [Run it locally](#run-it-locally) · [See the supported designs](#what-can-it-design)
+
+## A 90-second judging demo
+
+| Time | What to show |
+| --- | --- |
+| 0–20 s | Toggle **First attempt** and **After repair** on the homepage. Point to the stationary screw hole while the resistor moves 1.52 mm. This recorded run used the built-in repair rule. |
+| 20–40 s | Select **Try a live run**, then **Revise board**. Ask the judge which edge should face the cable. Start a revision of the sample with a different connector edge or size. |
+| 40–70 s | Follow the live activity. When the run finishes, compare the previous and revised boards and read the measured connector edge, outline, and hole centers. If the run takes longer, explain the checks as they finish. |
+| 70–90 s | Open the verification report. Download and extract the board package, then open the project in KiCad to inspect the editable layout. |
+
+Each revision generates a new board from the preceding design’s requirements and preserves the mounting pattern. On a run that makes a repair, the result identifies the built-in rule or local model that selected the move. The recorded video is available under **Watch the 95-second demo**.
 
 ## From an idea to a board
 
@@ -106,7 +117,7 @@ python3 proad.py serve
 
 Open **[http://127.0.0.1:8080](http://127.0.0.1:8080)** in your browser.
 
-1. Select **Load example** to fill in a supported brief.
+1. Select **Open workspace**, then **Load example** to fill in a supported brief.
 2. Select **Run design** and follow the Design, Route, and Verify stages.
 3. Inspect the board preview and check results. When a targeted repair succeeds, the workspace shows the before and after layouts.
 4. Select **Download board package** to save the ZIP. You can also download the audit trail.
