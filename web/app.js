@@ -32,6 +32,59 @@ function setControls(active) {
   get("stop").hidden = !active;
 }
 
+let attemptShown = 0;
+let stepsShown = 0;
+let drawingTimer;
+
+function clearDrawing() {
+  clearTimeout(drawingTimer);
+  attemptShown = 0;
+  stepsShown = 0;
+  get("drawing").replaceChildren();
+  get("drawing-caption").textContent = "Waiting for board geometry…";
+}
+
+function drawElement(tag, attributes) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  get("drawing").append(element);
+  return element;
+}
+
+function updateDrawing(run) {
+  clearTimeout(drawingTimer);
+  if (run.status === "passed") return;
+  if (attemptShown !== run.drawing_attempt) {
+    clearDrawing();
+    attemptShown = run.drawing_attempt;
+  }
+  const steps = run.drawing || [];
+  const caption = get("drawing-caption");
+  function advance() {
+    const step = steps[stepsShown];
+    if (!step) return;
+    stepsShown++;
+    if (step.kind === "outline") {
+      get("drawing").setAttribute("viewBox", [-2,-2,step.width+4,step.height+4].join(" "));
+      drawElement("rect", {width:step.width,height:step.height,rx:0.25,class:"outline"});
+      caption.textContent = "Board outline · " + step.width + " × " + step.height + " mm";
+    } else if (step.kind === "part") {
+      for (const pad of step.pads) {
+        drawElement("ellipse", {cx:pad.at[0],cy:pad.at[1],rx:pad.size[0]/2,ry:pad.size[1]/2,class:"pad"});
+      }
+      drawElement("text", {x:step.at[0],y:step.at[1]-1.4}).textContent = step.ref;
+      caption.textContent = "Placed " + step.ref;
+    } else if (step.kind === "trace") {
+      const path = drawElement("polyline", {points:step.points.map(pair => pair.join(",")).join(" "),class:step.front ? "front" : "back"});
+      get("drawing").querySelector(".outline")?.after(path);
+      caption.textContent = "Connected " + step.net + " · " + (step.front ? "front" : "back") + " copper";
+    }
+    caption.textContent = "Attempt " + attemptShown + " · " + caption.textContent;
+    if (stepsShown < steps.length) drawingTimer = setTimeout(advance, 80);
+  }
+  advance();
+}
+
 function render(run) {
   const labels = {
     queued: "Queued", running: `${run.stage} in progress`, passed: "All checks passed",
@@ -63,8 +116,9 @@ function render(run) {
   const path = `/api/runs/${run.id}`;
   get("audit").hidden = !state.sequence;
   get("audit").href = path + "/trace";
+  updateDrawing(run);
   if (run.status === "passed" && run.report) {
-    get("reference-board").hidden = true;
+    get("drawing-stage").hidden = true;
     get("preview").hidden = false;
     get("board").src = path + "/board";
     get("preview").classList.toggle("comparison", !!run.report.before_preview);
@@ -123,7 +177,8 @@ async function startRun(text, parent) {
     sessionStorage.setItem("proad-run", run.id);
     state.sequence = 0;
     trace.replaceChildren();
-    get("reference-board").hidden = false;
+    clearDrawing();
+    get("drawing-stage").hidden = false;
     for (const id of ["audit","download","preview","summary","repair-summary","comparison","report-link","evidence"]) get(id).hidden = true;
     if (parent) {
       brief.value = text;
@@ -274,9 +329,12 @@ async function restoreWorkspace() {
     useBaseline(await loadBoard(source).catch(() => loadBoard("sample")));
     if (parent) parentBoard = await loadBoard(parent).catch(() => null);
     if (last && /^[a-f0-9]{32}$/.test(last)) {
-      state.id = last;
-      trace.replaceChildren();
-      await poll(last);
+      const run = await json("/api/runs/" + last).catch(() => null);
+      if (run && ["queued","running"].includes(run.status)) {
+        state.id = last;
+        trace.replaceChildren();
+        if (render(run)) state.timer = setTimeout(() => poll(last), 260);
+      }
     }
   } catch (error) {
     get("revision-error").textContent = error.message;
