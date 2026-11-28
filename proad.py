@@ -1,6 +1,5 @@
 """Command line, run coordinator, and local web server for Proad."""
 import argparse
-import base64
 import datetime as dt
 import hashlib
 import json
@@ -430,28 +429,22 @@ class Run:
         return results
 
 
-def serve(port, output, model, public_url=None, demo_password=None):
+def serve(port, output, model, public_url=None):
     runs = {}
     lock = threading.Lock()
     origin = public_url or f"http://127.0.0.1:{port}"
     host = urlsplit(origin).netloc
     bind = "0.0.0.0" if public_url else "127.0.0.1"
-    if public_url and (
-        not re.fullmatch(r"https://[a-zA-Z0-9-]+\.onrender\.com", public_url)
-        or not demo_password
-        or len(demo_password) < 16
-    ):
-        raise SystemExit("Hosted mode requires the Render HTTPS URL and a demo password of at least 16 characters.")
-    authorization = None
+    if public_url and not re.fullmatch(r"https://[a-zA-Z0-9-]+\.onrender\.com", public_url):
+        raise SystemExit("Hosted mode requires the Render HTTPS URL.")
     if public_url:
-        authorization = b"Basic " + base64.b64encode(f"proad:{demo_password}".encode())
         output.mkdir(parents=True, exist_ok=True)
     last_start = float("-inf")
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 10
 
-        def reply(self, code, data, mime="application/json", filename=None, authenticate=False):
+        def reply(self, code, data, mime="application/json", filename=None):
             if isinstance(data,dict):
                 data = json.dumps(data).encode()
             self.send_response(code)
@@ -462,31 +455,19 @@ def serve(port, output, model, public_url=None, demo_password=None):
             self.send_header("Content-Security-Policy","default-src 'self'; object-src 'none'; frame-ancestors 'none'")
             if filename:
                 self.send_header("Content-Disposition",f'attachment; filename="{filename}"')
-            if authenticate:
-                self.send_header("WWW-Authenticate",'Basic realm="Proad demo", charset="UTF-8"')
             self.end_headers()
             self.wfile.write(data)
-
-        def authorized(self):
-            if authorization is None or secrets.compare_digest(
-                self.headers.get("Authorization","").encode("utf-8"), authorization
-            ):
-                return True
-            self.reply(401,{"error":"Proad demo sign-in required."},authenticate=True)
-            return False
 
         def do_GET(self):
             if self.path == "/health":
                 return self.reply(200,{"status":"ok"})
-            if not self.authorized():
-                return
             pages = {"/":("index.html","text/html; charset=utf-8"),
                      "/style.css":("style.css","text/css"),"/app.js":("app.js","text/javascript"),
                      "/example-board.svg":("example-board.svg","image/svg+xml")}
             if self.path in pages:
                 filename, mime = pages[self.path]
                 return self.reply(200,(ROOT/"web"/filename).read_bytes(),mime)
-            match = re.fullmatch(r"/api/runs/([0-9a-f]{16})(?:/(board|before|download|trace))?",self.path)
+            match = re.fullmatch(r"/api/runs/([0-9a-f]{32})(?:/(board|before|download|trace))?",self.path)
             if not match or match[1] not in runs:
                 return self.reply(404,{"error":"Run not found."})
             run, resource = runs[match[1]], match[2]
@@ -516,11 +497,9 @@ def serve(port, output, model, public_url=None, demo_password=None):
 
         def do_POST(self):
             nonlocal last_start
-            if not self.authorized():
-                return
             if self.headers.get("Host") != host or self.headers.get("Origin",origin if not public_url else "") != origin:
                 return self.reply(403,{"error":"Use the Proad workspace on its configured address."})
-            if match := re.fullmatch(r"/api/runs/([0-9a-f]{16})/stop",self.path):
+            if match := re.fullmatch(r"/api/runs/([0-9a-f]{32})/stop",self.path):
                 run = runs.get(match[1])
                 if run and run.stop():
                     return self.reply(202,{"status":"stopping"})
@@ -544,7 +523,7 @@ def serve(port, output, model, public_url=None, demo_password=None):
                     return self.reply(429,{"error":"Wait 10 seconds between starting runs."})
                 if public_url and len(runs) >= 40:
                     return self.reply(429,{"error":"This demo instance reached its run limit. Contact the host for more runs."})
-                run = Run(output/secrets.token_hex(8),brief,model)
+                run = Run(output/secrets.token_hex(16),brief,model)
                 runs[run.id] = run
                 last_start = time.monotonic()
                 threading.Thread(target=run.execute,daemon=True).start()
@@ -589,8 +568,8 @@ def main():
         public_url = os.environ.get("RENDER_EXTERNAL_URL")
         if os.environ.get("RENDER") == "true" and not public_url:
             cli.error("Render did not supply RENDER_EXTERNAL_URL.")
-        demo_password = os.environ.pop("PROAD_DEMO_PASSWORD",None)
-        serve(args.port,args.output.resolve(),args.model,public_url,demo_password)
+        os.environ.pop("PROAD_DEMO_PASSWORD",None)
+        serve(args.port,args.output.resolve(),args.model,public_url)
     else:
         brief = args.brief or (EXAMPLE if args.example=="right" else SECOND)
         job = Run(args.output,brief,args.model)

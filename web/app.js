@@ -129,7 +129,7 @@ get("stop").addEventListener("click", async () => {
 });
 brief.value = example;
 const previous = sessionStorage.getItem("proad-run");
-if (previous && /^[a-f0-9]{16}$/.test(previous)) {
+if (previous && /^[a-f0-9]{32}$/.test(previous)) {
   state.id = previous;
   trace.replaceChildren();
   poll(previous);
