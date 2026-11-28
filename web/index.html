@@ -11,7 +11,7 @@
 <body>
 <header class="site-header">
   <a class="logo" href="#" aria-label="Proad home"><span class="mark" aria-hidden="true"></span>Proad</a>
-  <nav aria-label="Main navigation"><a href="#demo">Demo</a><a href="#workflow">Workflow</a><a class="button quiet" href="#workspace">Open workspace <span aria-hidden="true">↗</span></a></nav>
+  <nav aria-label="Main navigation"><a href="#demo">Demo</a><a href="#workflow">How it works</a><a class="button quiet" href="#workspace">Open workspace <span aria-hidden="true">↗</span></a></nav>
 </header>
 <main>
   <section class="hero wrap">
@@ -26,6 +26,39 @@
       <div class="verification-card"><span class="check-icon" aria-hidden="true">✓</span><div><strong>Layout verified</strong><small>Example run · 0 violations</small></div></div>
       <div class="layer-tag"><span aria-hidden="true"></span> Two copper layers</div>
     </div>
+  </section>
+  <section class="wrap landing-section workflow" id="workflow" aria-labelledby="workflow-title">
+    <div class="section-heading">
+      <h2 id="workflow-title">How Proad works</h2>
+      <p>Write the brief, then click <strong>Run design</strong> once. Proad carries out the remaining steps and shows its work in the activity log.</p>
+    </div>
+    <ol class="process-list">
+      <li>
+        <h3>Write a board brief</h3>
+        <p>Tell Proad the size of your two-layer temperature sensor board, which side the connector should sit on, and how the two mounting holes should be arranged. Load the example to start with a supported design.</p>
+      </li>
+      <li>
+        <h3>Proad checks the requirements and draws the circuit</h3>
+        <p>Proad reads your brief and checks that it can build the board you described. It generates a KiCad schematic that shows how the parts connect, then places those parts on the board.</p>
+      </li>
+      <li>
+        <h3>Proad routes the copper traces</h3>
+        <p>Once the parts are placed, Proad finds paths between the pads across the board’s two copper layers. This produces the routed PCB layout.</p>
+      </li>
+      <li>
+        <h3>KiCad checks the design</h3>
+        <p>KiCad checks the schematic for electrical issues and the board for layout problems such as overlaps and unconnected pads. Proad also checks that the board dimensions, connector, and mounting holes match the brief.</p>
+      </li>
+      <li>
+        <h3>Proad fixes supported issues and checks again</h3>
+        <p>If KiCad reports an issue Proad can repair, it tries a bounded fix, reroutes, and reruns the checks. In the sample run, it moved resistor R1 away from mounting hole H1. If the checks still fail, Proad stops and leaves its findings in the audit trail.</p>
+      </li>
+      <li>
+        <h3>Download the verified board</h3>
+        <p>After the checks pass, download a ZIP with the editable KiCad project, Gerbers, drill files, bill of materials, and verification reports. The audit trail records the checks and any retries.</p>
+      </li>
+    </ol>
+    <a class="button primary" href="#workspace">Try the example brief</a>
   </section>
   <section class="wrap landing-section" id="demo">
     <div class="section-heading"><h2>Watch Proad recover from a real PCB error.</h2><p>One browser run, from the design brief to a verified board package.</p></div>
@@ -45,14 +78,6 @@
     <div class="landing-boards">
       <figure><figcaption>Before repair <span>Overlap detected</span></figcaption><div class="landing-board-image"><img src="/example-before.svg" alt="First board layout with an overlap near H1" loading="lazy"><span class="repair-marker" aria-hidden="true">R1 / H1</span></div></figure>
       <figure><figcaption>After repair <span>Checks passed</span></figcaption><div class="landing-board-image"><img src="/example-board.svg" alt="Verified board after R1 was moved away from H1" loading="lazy"><span class="repair-marker repair-marker-after" aria-hidden="true">R1 / H1</span></div></figure>
-    </div>
-  </section>
-  <section class="wrap landing-section workflow" id="workflow">
-    <h2>From brief to board</h2>
-    <div class="steps">
-      <article><span>Design</span><h3>Schematic and placement</h3><p>Specify the dimensions, connector side, and mounting holes. Proad creates the schematic and places the components.</p></article>
-      <article><span>Route</span><h3>Routed PCB</h3><p>Proad connects the pads with copper traces across two layers.</p></article>
-      <article><span>Verify</span><h3>Reports and board ZIP</h3><p>KiCad checks the electrical connections and layout. Proad attempts a repair when possible and exports the board after the checks pass.</p></article>
     </div>
   </section>
   <section class="wrap landing-section outputs" id="outputs">
