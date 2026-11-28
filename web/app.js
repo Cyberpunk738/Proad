@@ -28,6 +28,7 @@ async function json(url, options) {
 function setControls(active) {
   state.active = active;
   get("start").disabled = active;
+  get("revision-controls").disabled = active || !baseline;
   get("stop").hidden = !active;
 }
 
@@ -63,6 +64,7 @@ function render(run) {
   get("audit").hidden = !state.sequence;
   get("audit").href = path + "/trace";
   if (run.status === "passed" && run.report) {
+    get("reference-board").hidden = true;
     get("preview").hidden = false;
     get("board").src = path + "/board";
     get("preview").classList.toggle("comparison", !!run.report.before_preview);
@@ -73,6 +75,9 @@ function render(run) {
     if (repair) get("repair-summary").textContent = repairText(repair, run.report.component_positions_mm[repair.ref]);
     get("summary").hidden = false;
     get("summary").textContent = `${run.report.width_mm} × ${run.report.height_mm} mm · Electrical and layout checks passed · ${run.report.attempt} attempt(s)`;
+    showEvidence(run.report, path);
+    if (parentBoard) compareBoards(parentBoard, {id: run.id, report: run.report});
+    useBaseline({id: run.id, report: run.report});
     get("download").hidden = false;
     get("download").href = path + "/download";
   }
@@ -96,27 +101,41 @@ async function poll(id) {
 }
 
 get("example").addEventListener("click", () => { brief.value = example; brief.focus(); });
-form.addEventListener("submit", async event => {
+form.addEventListener("submit", event => {
   event.preventDefault();
+  startRun(brief.value.trim(), null);
+});
+
+async function startRun(text, parent) {
+  if (state.active) return;
   setControls(true);
   showError("");
+  get("revision-error").textContent = "";
   try {
     const run = await json("/api/runs", {
       method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({brief: brief.value.trim()})
+      body: JSON.stringify({brief: text})
     });
     clearTimeout(state.timer);
+    parentBoard = parent;
+    sessionStorage.setItem("proad-parent", parent?.id || "");
     state.id = run.id;
     sessionStorage.setItem("proad-run", run.id);
     state.sequence = 0;
     trace.replaceChildren();
-    for (const id of ["audit", "download", "preview", "summary", "repair-summary"]) get(id).hidden = true;
+    get("reference-board").hidden = false;
+    for (const id of ["audit","download","preview","summary","repair-summary","comparison","report-link","evidence"]) get(id).hidden = true;
+    if (parent) {
+      brief.value = text;
+      get("workspace").scrollIntoView();
+    }
     poll(run.id);
   } catch (error) {
     setControls(false);
     showError(error.message);
+    if (parent) get("revision-error").textContent = error.message;
   }
-});
+}
 get("stop").addEventListener("click", async () => {
   if (!state.id || !state.active) return;
   get("stop").disabled = true;
@@ -128,9 +147,139 @@ get("stop").addEventListener("click", async () => {
   }
 });
 brief.value = example;
-const previous = sessionStorage.getItem("proad-run");
-if (previous && /^[a-f0-9]{32}$/.test(previous)) {
-  state.id = previous;
-  trace.replaceChildren();
-  poll(previous);
+let baseline = null;
+let parentBoard = null;
+const imageFor = id => id === "sample" ? "/example-board.svg" : "/api/runs/" + id + "/board";
+const sizeOf = report => coordinates([report.width_mm, report.height_mm]).replace(", ", " × ") + " mm";
+const edgeOf = report => report.connector_x_mm < report.width_mm / 2 ? "left" : "right";
+const holesOf = report => report.hole_centers_mm.map(pair => "(" + coordinates(pair) + ")").join(" / ") + " mm";
+
+function useBaseline(board) {
+  baseline = board;
+  sessionStorage.setItem("proad-baseline", board.id);
+  const spec = board.report.requirements;
+  get("revision-source").textContent = (board.id === "sample" ? "Recorded sample" : "Last verified design") +
+    " · " + sizeOf(board.report) + " · connector on the " + edgeOf(board.report) +
+    ". Choose a new size or connector edge. The mounting pattern carries forward.";
+  get("revision-edge").value = spec.edge === "right" ? "left" : "right";
+  get("revision-width").value = spec.width;
+  get("revision-height").value = spec.height;
+  get("revision-controls").disabled = state.active;
 }
+
+get("revision-form").addEventListener("submit", event => {
+  event.preventDefault();
+  if (!baseline || state.active) return;
+  const spec = baseline.report.requirements;
+  const width = get("revision-width").valueAsNumber;
+  const height = get("revision-height").valueAsNumber;
+  const edge = get("revision-edge").value;
+  if (width === spec.width && height === spec.height && edge === spec.edge) {
+    get("revision-error").textContent = "Choose a different size or connector edge to make a revision.";
+    return;
+  }
+  const diagonal = spec.holes === "opposite" ? "opposite" : "standard";
+  const text = "Design a two-layer, 3.3 V I2C temperature sensor board measuring " + width + " x " + height +
+    " mm. Put a four-pin connector on the " + edge + " edge and add two mounting holes on the " + diagonal + " diagonal.";
+  startRun(text, baseline);
+});
+
+function table(title, headings, rows) {
+  const element = document.createElement("table");
+  element.className = "measurements";
+  element.createCaption().textContent = title;
+  const head = element.createTHead().insertRow();
+  for (const label of headings) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = label;
+    head.append(th);
+  }
+  const body = element.createTBody();
+  for (const values of rows) {
+    const row = body.insertRow();
+    for (const value of values) row.insertCell().textContent = value;
+  }
+  return element;
+}
+
+function showEvidence(report, path) {
+  const spec = report.requirements;
+  const holePattern = report.hole_centers_mm[0][1] < report.hole_centers_mm[1][1] ? "standard" : "opposite";
+  const rows = [
+    ["Board size", spec.width + " × " + spec.height + " mm", sizeOf(report)],
+    ["Connector", spec.edge + " edge", edgeOf(report) + " edge, x = " + report.connector_x_mm + " mm"],
+    ["Mounting holes", (spec.holes === "opposite" ? "opposite" : "standard") + " diagonal", holePattern + " diagonal · " + holesOf(report)],
+    ["Electrical issues", "0", report.erc.violations],
+    ["Layout issues", "0", report.drc.violations]
+  ];
+  get("evidence").replaceChildren(table("Design checks", ["Feature","Requested","Measured"], rows));
+  get("evidence").hidden = false;
+  get("report-link").href = path + "/report";
+  get("report-link").hidden = false;
+  const repair = report.repairs?.at(-1);
+  if (repair) {
+    const planner = repair.planner === "local-model" ? "Local model" : "Built-in rule";
+    get("repair-summary").textContent = planner + " selected a move for " + repair.violation.replaceAll("_"," ") + ". " +
+      repairText(repair, report.component_positions_mm[repair.ref]) + " KiCad passed the corrected layout.";
+  }
+}
+
+function compareBoards(previous, current) {
+  const pictures = document.createElement("div");
+  pictures.className = "landing-boards";
+  for (const [board, label] of [[previous,"Previous board"],[current,"Revised board"]]) {
+    const figure = document.createElement("figure");
+    const caption = document.createElement("figcaption");
+    caption.textContent = label;
+    const frame = document.createElement("div");
+    frame.className = "landing-board-image";
+    const img = document.createElement("img");
+    img.src = imageFor(board.id);
+    img.alt = label + ", connector on the " + edgeOf(board.report);
+    frame.append(img);
+    figure.append(caption, frame);
+    pictures.append(figure);
+  }
+  const rows = [["Connector edge",edgeOf],["Board size",sizeOf],["Hole centers",holesOf]].map(([name,measure]) => {
+    const before = measure(previous.report);
+    const after = measure(current.report);
+    return [name,before,after,before === after ? "Unchanged" : "Changed"];
+  });
+  const downloads = document.createElement("div");
+  downloads.className = "controls";
+  for (const [label, resource] of [["Download revised board", "download"], ["Open verification report", "report"]]) {
+    const link = document.createElement("a");
+    link.className = resource === "download" ? "button primary" : "button quiet";
+    link.textContent = label;
+    link.href = "/api/runs/" + current.id + "/" + resource;
+    downloads.append(link);
+  }
+  get("comparison").replaceChildren(pictures, table("Measured changes",["Feature","Previous","Revised","Result"],rows), downloads);
+  get("comparison").hidden = false;
+  get("comparison").focus();
+}
+
+async function restoreWorkspace() {
+  setControls(false);
+  const last = sessionStorage.getItem("proad-run");
+  const source = sessionStorage.getItem("proad-baseline");
+  const parent = sessionStorage.getItem("proad-parent");
+  async function loadBoard(id) {
+    if (!id || id === "sample") return {id:"sample", report:await json("/sample-verification.json")};
+    if (!/^[a-f0-9]{32}$/.test(id)) throw new Error("Unknown board.");
+    return {id, report:await json("/api/runs/" + id + "/report")};
+  }
+  try {
+    useBaseline(await loadBoard(source).catch(() => loadBoard("sample")));
+    if (parent) parentBoard = await loadBoard(parent).catch(() => null);
+    if (last && /^[a-f0-9]{32}$/.test(last)) {
+      state.id = last;
+      trace.replaceChildren();
+      await poll(last);
+    }
+  } catch (error) {
+    get("revision-error").textContent = error.message;
+  }
+}
+restoreWorkspace();
